@@ -528,9 +528,6 @@ header h1{font-size:20px;letter-spacing:.2px}
 .rm{border-top:1px solid var(--line);padding:9px 0}.rm1{display:flex;justify-content:space-between;gap:8px;align-items:center}.rm2{color:var(--muted);font-size:.84rem;margin-top:3px}
 .nrow{display:flex;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line)}.nrow input{width:22px;height:22px;flex:none}.nrow span{flex:1}.nrow small{display:block;color:var(--muted)}
 .rcv{display:flex;flex-wrap:wrap;gap:6px;align-items:center;border-radius:12px;padding:9px 11px;margin:4px 0 10px;font-size:.9rem}.rcv span{flex:1;min-width:170px}
-.rcv.no{background:var(--red-bg);color:var(--red);font-weight:700}.cfbar{margin-top:-6px;margin-bottom:14px}
-#cfView{position:fixed;inset:0;z-index:80;background:var(--card);overflow-y:auto}#cfView .sheet{max-width:520px;margin:0 auto;animation:none;max-height:none;box-shadow:none}
-.cflines{line-height:1.9;font-size:.92rem;margin-bottom:6px}
 .abtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.abtns button{flex:1;min-width:90px;padding:10px;border-radius:12px;background:rgba(255,255,255,.14);color:#fff;font-weight:600;font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}.chips button{padding:9px 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-size:13px}
 .al{padding:8px 0;border-top:1px solid var(--line);font-size:14px;line-height:1.7}
@@ -964,7 +961,6 @@ function renderPerson(){
     '</div></div>';
 
   if(s.li>0 && s.alay>0) html += '<button class="sched-cta" id="netBtn"><i>⇄</i><span><b>مقاصة</b><br>صفِّر ما يتقابل مما لك وما عليك ('+money(Math.min(s.li,s.alay))+')، ويبقى الزائد.</span></button>';
-  if(p.confirm) html += '<button class="sched-cta" id="cfPaste"><i>✓</i><span><b>تأكيد الطرف الآخر مفعّل</b><br>وصلك رده برسالة؟ اضغط هنا والصقه.</span></button>';
   html += dueCard(p);
   var es = entriesOf(p.id).slice().sort(function(a,b){
     var ra=a.run||remaining(a)>0, rb=b.run||remaining(b)>0; if(ra!==rb) return ra?-1:1;
@@ -975,7 +971,7 @@ function renderPerson(){
   es.forEach(function(e){
     var r = remaining(e), pd = paid(e), done = r<=0 && !e.run;
     if(done && !shownDone){ var nd = es.filter(function(x){ return !x.run && remaining(x)<=0; }).length; html += '<details class="arch"><summary>أرشيف '+esc(p.name)+' · المسدَّد وما صُفِّي ('+nd+')</summary>'; shownDone=true; }
-    if(e.run){ html += runCard(e)+(p.confirm?cfBar(e):''); return; }
+    if(e.run){ html += runCard(e); return; }
     var tt = total(e), pct = tt>0 ? Math.min(100, pd/tt*100) : 0;
     html += '<div class="entry'+(done?' done':'')+'"><div class="t">'+
       '<span class="badge '+e.type+'">'+(e.type==='li'?'لي عنده':'علي له')+'</span>'+
@@ -1003,13 +999,13 @@ function renderPerson(){
       (!done && dueOf(e)?'<button class="smallbtn" data-cal="'+e.id+'">أضف للتقويم</button>':'')+
       (done?'':'<button class="smallbtn" data-torun="'+e.id+'">اجعله حسابًا جاريًا</button>')+
       '<button class="smallbtn" data-edit="'+e.id+'">تعديل</button>'+
-      '<button class="smallbtn danger" data-del="'+e.id+'">حذف</button></div></div>'+(p.confirm?cfBar(e):'');
+      '<button class="smallbtn danger" data-del="'+e.id+'">حذف</button></div></div>';
   });
   if(shownDone) html += '</details>';
   $('app').innerHTML = html;
 
   $('editP').onclick = function(){ openPersonForm(p); };
-  bindRun(p); bindCf(p);
+  bindRun(p);
   document.querySelectorAll('[data-paydue]').forEach(function(b){ b.onclick = function(){ openDuePay(p, b.dataset.paydue); }; });
   document.querySelectorAll('[data-payall]').forEach(function(b){ b.onclick = function(){ openPayAll(p, b.dataset.payall); }; });
   document.querySelectorAll('[data-payhist]').forEach(function(b){ b.onclick = function(){ openPayHist(p, b.dataset.payhist); }; });
@@ -1631,7 +1627,6 @@ function openPersonForm(p){
   sheet('<h3>تعديل بيانات الشخص</h3><div class="err hidden" id="sErr"></div>'+
     '<div class="field"><label>الاسم</label><input id="sName" value="'+esc(p.name)+'"></div>'+
     '<div class="field"><label>رقم الجوال</label><input id="sPhone" type="tel" dir="ltr" value="'+esc(p.phone||'')+'" placeholder="05xxxxxxxx"></div>'+
-    '<label class="nrow"><input type="checkbox" id="sCf"'+(p.confirm?' checked':'')+'><span>تأكيد الطرف الآخر<small>يظهر في كل حق زر «أرسل للتأكيد»</small></span></label>'+
     '<div class="actions"><button class="btn pri" id="sSave">حفظ</button><button class="btn sec" id="sCancel">إلغاء</button>'+
     '<button class="btn danger full" id="sDel">حذف الشخص وكل حقوقه</button></div>');
   $('sCancel').onclick = closeSheet;
@@ -1639,7 +1634,7 @@ function openPersonForm(p){
     var n=$('sName').value.trim(), err=$('sErr');
     if(!n){ err.textContent='اكتب الاسم.'; err.classList.remove('hidden'); return; }
     if(db.people.some(function(x){return x.id!==p.id && x.name===n;})){ err.textContent='يوجد شخص آخر بنفس الاسم.'; err.classList.remove('hidden'); return; }
-    p.name=n; p.phone=$('sPhone').value.trim(); p.confirm=$('sCf').checked; save(); closeSheet(); render(); toast('تم الحفظ');
+    p.name=n; p.phone=$('sPhone').value.trim(); delete p.confirm; save(); closeSheet(); render(); toast('تم الحفظ');
   };
   $('sDel').onclick = function(){
     ask('سيُحذف «'+p.name+'» وكل الحقوق والدفعات المسجلة معه. هل أنت متأكد؟', 'نعم، احذف', function(){
@@ -2952,7 +2947,7 @@ function renderSettings(){
       '<div class="actions"><button class="btn pri" id="exp">حفظ نسخة احتياطية</button><button class="btn sec" id="imp">استرجاع نسخة</button></div>'+
       '<input type="file" id="impFile" accept=".json,application/json" class="hidden"></div>')+
     '<div class="set"><h4>حذف كل البيانات</h4><p>يحذف كل الأشخاص والحقوق والدفعات من هذا الجوال نهائيًا.</p><button class="btn danger" id="wipe">حذف كل البيانات</button></div>'+
-    '<div class="hint" style="text-align:center;margin-top:16px">الحقوق المالية — الإصدار 22</div>';
+    '<div class="hint" style="text-align:center;margin-top:16px">الحقوق المالية — الإصدار 23</div>';
   function ownerPrev(){
     var tmp = {name:$('oName').value.trim(), phone:$('oPhone').value.trim(), sign:$('oSign').value.trim()}, keep = db.owner;
     db.owner = tmp; var sg = signLines(); db.owner = keep;
@@ -3048,7 +3043,7 @@ function pressKey(k){
     }
   }, 120);
 }
-function unlock(){ $('lock').classList.add('hidden'); pinBuf=''; var o=$('ov'); if(o) o.style.zIndex=''; render(); setTimeout(applyReply, 60); if(startY){ window.scrollTo(0,startY); startY=0; } remindOnOpen(); autoBackup(); }
+function unlock(){ $('lock').classList.add('hidden'); pinBuf=''; var o=$('ov'); if(o) o.style.zIndex=''; render(); if(startY){ window.scrollTo(0,startY); startY=0; } remindOnOpen(); autoBackup(); }
 $('forgotBtn').onclick = function(){
   ask('لا يمكن استرجاع الرمز السري لأنه محفوظ على جهازك فقط.\n\nالحل الوحيد: مسح كل البيانات والرمز والبدء من جديد، ثم استرجاع آخر نسخة احتياطية حفظتها (إن وُجدت).\n\nستُحذف كل الحقوق المسجلة. متابعة؟', 'امسح كل شيء وابدأ من جديد', function(){
     db = {people:[], entries:[], pin:null}; save(); showLock('setup');
@@ -3274,95 +3269,6 @@ function bindPeriod(){
   }; });
 }
 
-/* ============ تأكيد الطرف الآخر ============ */
-/* لا خادم: البيانات داخل الرابط بعد علامة # فلا تُرسل لأي موقع. e.cf = {h, at, st:'sent'|'ok'|'no', note} */
-var pendingReply = null;
-function cfHash(e){ return hashPin(JSON.stringify([e.run?runBal(e):[e.type,e.amount], (e.items||[]).map(function(x){return [x.id,x.amount,x.date];}), e.payments.map(function(x){return [x.id,x.amount,x.date];}), (e.moves||[]).map(function(x){return [x.id,x.dir,x.amount,x.date];})])); }
-function enc(o){ return btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
-function dec(s){ try{ return JSON.parse(decodeURIComponent(escape(atob(s.replace(/-/g,'+').replace(/_/g,'/'))))); }catch(e){ return null; } }
-function appUrl(){ return location.origin+location.pathname; }
-function waTo(phone, text){ return 'https://wa.me/'+(phone?waPhone(phone):'')+'?text='+encodeURIComponent(text); }
-function cfRequest(p, e){
-  var v = e.run ? runBal(e) : (e.type==='li'?1:-1)*remaining(e);
-  var bal = v>0 ? 'عليك لي '+money(v) : v<0 ? 'لك عندي '+money(-v) : 'لا متبقي بيننا';
-  var lines = (e.run ? runLines(e,1) : waEntry(e,1)).map(function(l){ return String(l).replace(/\*/g,''); });
-  var data = {id:e.id, h:cfHash(e), from:owner().name||'', phone:owner().phone||'', lines:lines, bal:bal};
-  var link = appUrl()+'#cf='+enc(data);
-  return {link:link, text:['السلام عليكم', 'أرجو تأكيد هذا الحساب بيننا:', e.reason||'حق مالي', 'الحال الآن: '+bal, '', 'اضغط الرابط للاطلاع ثم التأكيد أو الاعتراض:', link].join('\n')};
-}
-function cfBar(e){
-  var c = e.cf, same = c && c.h===cfHash(e), cls = 'wait', t = 'لم يُرسل للتأكيد';
-  if(c && !same) t = 'تغيّر الحساب بعد آخر إرسال، أعد الإرسال';
-  else if(c && c.st==='ok'){ cls = 'done'; t = '✓ أكّده الطرف الآخر · '+fmtDate(c.at); }
-  else if(c && c.st==='no'){ cls = 'no'; t = 'معترض عليه'+(c.note?': '+esc(c.note):''); }
-  else if(c) t = 'بانتظار التأكيد · أُرسل '+fmtDate(c.at);
-  return '<div class="rcv cfbar '+cls+'"><span>'+t+'</span><button class="smallbtn pri" data-cfs="'+e.id+'">'+(c?'إعادة الإرسال':'أرسل للتأكيد')+'</button></div>';
-}
-function bindCf(p){
-  document.querySelectorAll('[data-cfs]').forEach(function(b){ b.onclick = function(){
-    var e = db.entries.find(function(x){ return x.id===b.dataset.cfs; }), r = cfRequest(p, e);
-    sheet('<h3>إرسال للتأكيد</h3><p class="msg">تُرسل لـ '+esc(p.name)+' تفاصيل هذا الحق وحده.'+(owner().name?'':'\nنصيحة: أضف اسمك وجوالك في الإعدادات ليعود الرد إليك مباشرة.')+'</p>'+
-      '<div class="actions"><a class="btn wa full" id="cfWa" target="_blank" rel="noopener" href="'+esc(waTo(p.phone, r.text))+'">إرسال بالواتساب</a><button class="btn sec" id="cfCopy">نسخ الرسالة</button><button class="btn sec" id="cfX">إغلاق</button></div>');
-    function mark(){ e.cf = {h:cfHash(e), at:today(), st:'sent'}; save(); render(); }
-    $('cfX').onclick = closeSheet;
-    $('cfWa').onclick = function(){ setTimeout(function(){ closeSheet(); mark(); }, 100); };
-    $('cfCopy').onclick = function(){ copyText(r.text); closeSheet(); mark(); };
-  }; });
-  if($('cfPaste')) $('cfPaste').onclick = function(){
-    sheet('<h3>لصق رد الطرف الآخر</h3><div class="err hidden" id="cpErr"></div><div class="field"><textarea id="cpTxt" rows="5" style="width:100%" placeholder="الصق رسالة الرد كاملة هنا"></textarea></div><div class="actions"><button class="btn pri" id="cpOk">اعتماد الرد</button><button class="btn sec" id="cpNo">إلغاء</button></div>');
-    $('cpNo').onclick = closeSheet;
-    $('cpOk').onclick = function(){
-      var m = $('cpTxt').value.match(/#cfr=([A-Za-z0-9_-]+)/), d = m && dec(m[1]);
-      if(!d){ $('cpErr').textContent = 'لم أجد ردًا في النص. انسخ الرسالة كاملة.'; $('cpErr').classList.remove('hidden'); return; }
-      pendingReply = d; closeSheet(); applyReply();
-    };
-  };
-}
-function copyText(t){
-  function old(){ var a = document.createElement('textarea'); a.value = t; document.body.appendChild(a); a.select(); try{ document.execCommand('copy'); }catch(e){} a.remove(); }
-  if(navigator.clipboard) navigator.clipboard.writeText(t).catch(old); else old();
-  toast('نُسخت الرسالة');
-}
-function applyReply(){
-  var d = pendingReply; if(!d || !$('lock').classList.contains('hidden')) return;
-  pendingReply = null;
-  var e = db.entries.find(function(x){ return x.id===d.id; });
-  if(!e) return info('هذا الرد لا يخص حقًا موجودًا في هذا الجهاز. إن كان تطبيقك مثبتًا على الشاشة، فانسخ الرسالة والصقها داخله من صفحة الشخص.');
-  if(d.h!==cfHash(e)) return info('وصل الرد على نسخة قديمة: تغيّر الحساب بعد إرسالها. أعد الإرسال للتأكيد.');
-  e.cf = {h:d.h, at:today(), st:d.ok?'ok':'no', note:String(d.note||'').slice(0,300)}; save(); go('person', e.personId);
-  info(d.ok ? 'سُجِّل: أكّد الطرف الآخر الحساب.' : 'سُجِّل اعتراض الطرف الآخر'+(e.cf.note?': '+e.cf.note:'.'), 'وصل الرد');
-}
-/* شاشة الطرف الآخر: تعرض المرسل فقط، ولا تصل إلى بيانات هذا الجهاز */
-function showRequest(d){
-  var o = document.createElement('div'); o.id = 'cfView';
-  o.innerHTML = '<div class="sheet"><h3>طلب تأكيد'+(d.from?' من '+esc(d.from):'')+'</h3>'+
-    '<div class="cflines">'+[].concat(d.lines||[]).map(function(l){ return '<div>'+esc(l)+'</div>'; }).join('')+'</div>'+
-    '<div class="rnow"><small>الحال الآن (بالنسبة لك)</small><b>'+esc(d.bal)+'</b></div>'+
-    '<div class="field"><label>ملاحظة (تلزم عند الاعتراض)</label><input id="cvNote"></div><div class="err hidden" id="cvErr"></div>'+
-    '<div class="actions" id="cvActs"><button class="btn pri" id="cvYes">أؤكد</button><button class="btn danger" id="cvNo">أعترض</button></div>'+
-    '<button class="btn sec full" id="cvClose" style="margin-top:10px">إغلاق</button></div>';
-  document.body.appendChild(o);
-  function answer(ok){
-    var note = $('cvNote').value.trim();
-    if(!ok && !note){ $('cvErr').textContent = 'اكتب سبب الاعتراض.'; $('cvErr').classList.remove('hidden'); return; }
-    var link = appUrl()+'#cfr='+enc({id:d.id, h:d.h, ok:ok, note:note});
-    var text = [(ok?'أؤكد الحساب':'أعترض على الحساب')+' — '+d.bal.replace('عليك لي','علي لك').replace('لك عندي','لي عندك'), note, '', 'اضغط الرابط لتسجيل ردي:', link].filter(function(x,i){ return x || i===2; }).join('\n');
-    $('cvActs').innerHTML = '<a class="btn wa full" target="_blank" rel="noopener" href="'+esc(waTo(d.phone, text))+'">أرسل ردي بالواتساب</a><button class="btn sec full" id="cvCopy">نسخ الرد</button>';
-    $('cvCopy').onclick = function(){ copyText(text); };
-  }
-  $('cvYes').onclick = function(){ answer(true); };
-  $('cvNo').onclick = function(){ answer(false); };
-  $('cvClose').onclick = function(){ o.remove(); };
-}
-function readLink(){
-  var m = location.hash.match(/^#(cfr?)=([A-Za-z0-9_-]+)/); if(!m) return;
-  var d = dec(m[2]);
-  try{ history.replaceState(null, '', location.pathname+location.search); }catch(e){}
-  if(!d) return;
-  if(m[1]==='cf') showRequest(d); else { pendingReply = d; applyReply(); }
-}
-window.addEventListener('hashchange', readLink);
-
 /* ============ الأرصدة ============ */
 /* b.bal = {bank, cash, at}. الرصيد يُحسب من الحركات المسجلة بعد ضبطه (ts > at) فيتبع كل تعديل وحذف */
 var lastNew = null;
@@ -3527,7 +3433,6 @@ render();
   var t = awayAt(); try{ localStorage.removeItem(KEY+'-away'); }catch(e){}
   if(db.pin && t && Date.now()-t<=LOCK_AFTER) unlock(); else showLock(db.pin ? 'enter' : 'setup');
 })();
-readLink();
 if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
   var hadSW = !!navigator.serviceWorker.controller, reloaded = false;
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(r){ r.update(); }).catch(function(){});
